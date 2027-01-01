@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         system: [ubuntu-latest, windows-latest]
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     defaults:
       run:
         shell: bash
@@ -34,8 +34,8 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           git config --global user.name test && git config --global user.email test@example.invalid
-          files=$( (cat .github/only 2>/dev/null || ls test/*.test.mjs) | awk -v p="$PART" 'NR % 10 == p')
+          files=$( (cat .github/only 2>/dev/null || ls test/*.test.mjs) | awk -v p="$PART" 'NR % 20 == p')
           echo "$files"
           [ -n "$files" ] || exit 0
           # Three of them are about tools and settings that are not in this repository.
-          node --test --test-concurrency=2 --test-skip-pattern='/^(before|after) a whole Check one line|^a new prompt file of the engine/' $files
+          node --test --test-concurrency=2 --test-skip-pattern='(before|after) a whole Check one line|a new prompt file of the engine' $files
