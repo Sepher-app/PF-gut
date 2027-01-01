@@ -568,7 +568,8 @@ test('gut status --waiting lists each promise that is red on purpose with its pa
   }
 
   // What an older gut wrote down knows no since: it is listed all the same.
-  const file = join(lead.clone.root, '.git', 'gut', 'waiting.json')
+  // Changed on the lead's word, 1 January 2027: gut reads the note of the newest version, and no longer waiting.json.
+  const file = join(lead.clone.root, '.git', 'gut', 'waiting', `${lead.clone.git('rev-parse', 'day')}.json`)
   const now = readFileSync(file, 'utf8')
   writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(now)).map(([key, { part, file, name, why }]) => [key, { part, file, name, why }]))))
   const older = await lead.green(['status', '--waiting'])

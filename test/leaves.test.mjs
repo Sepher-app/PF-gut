@@ -467,8 +467,8 @@ test('of the lists of what each test touches the newest fifty stay, and of the o
   const { store, sweep } = at
   const { rows, stay } = manyLists(at)
   assert.equal(stay.size, 66)
-  mkdirSync(join(store, 'waiting'), { recursive: true })
-  const others = [...rows.slice(0, 100).map((r) => join('waiting', `${r.commit}.json`)), 'times.json', 'harmless.json', 'locks.json']
+  // Changed on the lead's word, 1 January 2027: the notes in `waiting` go by the rule of the lists now, and group-5a.test.mjs holds that.
+  const others = ['times.json', 'harmless.json', 'locks.json']
   for (const name of others) {
     writeFileSync(join(store, name), '{}')
     setAge(join(store, name), 5000)

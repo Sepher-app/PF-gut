@@ -23,10 +23,11 @@ import { startedToy } from './toy.mjs'
 test('status without a part is one line for each part, with what to type next', (t) => {
   const lead = startedToy(t)
   const lines = () => lead.fine('status').split('\n').filter((line) => /price|tax|\[.\]/.test(line)).map((line) => line.trim().replace(/ +/g, ' '))
-  assert.deepEqual(lines(), ['0 of 6 price next: gut try price', '0 of 6 tax next: gut try tax'])
+  // Changed on the lead's word, 1 January 2027, here and below: tax has no hidden tests, so it has no step for them (Group 5, 13).
+  assert.deepEqual(lines(), ['0 of 6 price next: gut try price', '0 of 5 tax next: gut try tax'])
   lead.fine('try', 'price')
   lead.fine('lock', 'tax')
-  assert.deepEqual(lines(), ['1 of 6 price next: gut place <folder> attacker price', '0 of 6 tax, locked next: gut try tax'])
+  assert.deepEqual(lines(), ['1 of 6 price next: gut place <folder> attacker price', '0 of 5 tax, locked next: gut try tax'])
   lead.change('src/rate.ts', 'RATE = 2', 'RATE = 3')
   lead.fine('wrong', 'a dearer hour', '--part', 'price')
   assert.match(lines()[0], /next: gut wrongs price$/)

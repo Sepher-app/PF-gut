@@ -93,13 +93,16 @@ test('where trains run too a version without a list leaves no test to the night,
   assert.doesNotMatch(out, /is gone for/)
 })
 
+// Changed on the lead's word, 1 January 2027: what waits is written before the branch moves now, so the moment is found by
+// looking at the branch: the first write into the store after it has moved.
 test('a landing that is stopped right after the branch moved has its list all the same', (t) => {
   const lead = startedToy(t)
   const before = lead.clone.git('rev-parse', 'day')
   lead.change('src/price.ts', 'return sum\n', 'return 0 + sum\n')
   const { signal, out } = gutWith(lead, `
-const { writeFileSync } = fs
-fs.writeFileSync = (path, ...more) => { if (String(path).replaceAll('\\\\', '/').includes('/gut/waiting')) process.kill(process.pid, 'SIGKILL'); return writeFileSync(path, ...more) }
+const { writeFileSync, readFileSync } = fs
+const hasMoved = () => readFileSync(${JSON.stringify(join(lead.clone.root, '.git', 'refs', 'heads', 'day'))}, 'utf8').trim() !== '${before}'
+fs.writeFileSync = (path, ...more) => { if (String(path).replaceAll('\\\\', '/').includes('/.git/gut/') && hasMoved()) process.kill(process.pid, 'SIGKILL'); return writeFileSync(path, ...more) }
 `, ['land', 'the same price'])
   assert.equal(signal, 'SIGKILL', out)
   const now = lead.clone.git('rev-parse', 'day')
