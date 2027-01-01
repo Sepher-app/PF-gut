@@ -1,6 +1,7 @@
 // Gives the last commit of this clone out to everybody: node bin/give.mjs [clone]. The clone is the one everybody calls,
 // this one if none is named. gut's own tests run first, on a copy of exactly that commit: open edits never go out.
 //   --away   they run on the MacBook and none here, as `npm run give` has it
+//   --github they ran on GitHub's machines, for the public repository: its last green run counts, for the same code alone
 //   --back   the version before is everybody's again
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
@@ -15,7 +16,10 @@ const top = dirname(dirname(fileURLToPath(import.meta.url)))
 const args = process.argv.slice(2)
 const isBack = args.includes('--back')
 const isAway = args.includes('--away')
+const isGithub = args.includes('--github')
 const home = join(resolve(args.find((one) => !one.startsWith('--')) ?? top), '.given')
+/** Tests about tools or settings that are not public. */
+const PRIVATE = ['test/pretest-as-the-check.test.mjs']
 const KEPT = 7 * 24 * 3600e3
 
 const end = (text) => {
@@ -32,6 +36,25 @@ function redAway(trial, tests) {
     print(`${n + lot.length} of ${tests.length} test files are green on the MacBook`)
   }
   return tests.length === 0 ? 'NO  there are no tests' : null
+}
+/** GitHub's green counts only for these very files of bin and lib, with no test file missing there. Who cannot be read was not green. */
+function redGithub(trial, tests) {
+  const [gh, ...words] = process.env.LANDING_GH ? JSON.parse(process.env.LANDING_GH) : ['gh']
+  const ask = (path) => {
+    const run = spawnSync(gh, [...words, 'api', `repos/Sepher-app/PF-gut/${path}`], { encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024 })
+    return JSON.parse(run.status === 0 ? run.stdout : 'null')
+  }
+  const sha = ask('commits/main')?.sha
+  const there = sha && ask(`git/trees/${sha}?recursive=1`)
+  const last = sha && ask(`actions/workflows/tests.yml/runs?head_sha=${sha}&per_page=1`)?.workflow_runs?.[0]
+  if (!there?.tree || there.truncated || !last) return 'NO  GitHub gave no whole answer'
+  if (last.head_sha !== sha || last.status !== 'completed' || last.conclusion !== 'success') return `NO  gut's own tests are not green on GitHub: ${last.html_url}`
+  const code = (lines) => lines.filter((line) => /^(bin|lib)\//.test(line)).sort().join('\n')
+  const blobs = there.tree.filter((one) => one.type === 'blob')
+  const here = git(['-C', trial, 'ls-tree', '-r', '-z', 'HEAD']).toString().split('\0').filter(Boolean).map((line) => line.replace(/^\d+ \w+ (\w+)\t(.*)$/s, '$2 $1'))
+  if (code(here) !== code(blobs.map((one) => `${one.path} ${one.sha}`))) return 'NO  what is green on GitHub is not this code: bring the public repository up to it first'
+  const missing = tests.filter((file) => !blobs.some((one) => one.path === file) && !PRIVATE.includes(file))
+  return tests.length === 0 || missing.length > 0 ? `NO  GitHub was not asked ${missing.join(', ') || 'any test'}` : null
 }
 function redHere(trial, tests) {
   symlinkSync(join(top, 'node_modules'), join(trial, 'node_modules'), 'junction')
@@ -92,7 +115,7 @@ try {
   git(['clone', '-q', '--shared', '--no-checkout', '-c', 'core.autocrlf=false', top, trial])
   git(['-C', trial, 'checkout', '-q', '--detach', version])
   const tests = readdirSync(join(trial, 'test')).filter((name) => name.endsWith('.test.mjs')).sort().map((name) => `test/${name}`)
-  red = (isAway ? redAway : redHere)(trial, tests)
+  red = (isGithub ? redGithub : isAway ? redAway : redHere)(trial, tests)
 } finally {
   clearUp(() => {
     unlinkModules(trial)
