@@ -1,5 +1,6 @@
 // Gives the last commit of this clone out to everybody: node bin/give.mjs [clone]. The clone is the one everybody calls,
 // this one if none is named. gut's own tests run first, on a copy of exactly that commit: open edits never go out.
+//   --away   they run on the MacBook and none here, as `npm run give` has it
 //   --back   the version before is everybody's again
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
@@ -13,12 +14,29 @@ import { clearUp } from '../lib/take.mjs'
 const top = dirname(dirname(fileURLToPath(import.meta.url)))
 const args = process.argv.slice(2)
 const isBack = args.includes('--back')
+const isAway = args.includes('--away')
 const home = join(resolve(args.find((one) => !one.startsWith('--')) ?? top), '.given')
 const KEPT = 7 * 24 * 3600e3
 
 const end = (text) => {
   print(text)
   process.exit(1)
+}
+/** What keeps the version in, or null. Each call has to end well and to say itself that as many were green as it was given. */
+function redAway(trial, tests) {
+  for (let n = 0; n < tests.length; n += 20) {
+    const lot = tests.slice(n, n + 20)
+    const run = spawnSync(process.execPath, [join(trial, 'sepher-tools', 'ci-runner', 'air.mjs'), ...lot], { cwd: trial, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true, maxBuffer: 256 * 1024 * 1024 })
+    const isGreen = run.status === 0 && run.stdout.split(/\r?\n/).includes(`MacBook: green, ${lot.length} files`)
+    if (!isGreen) return `${run.stdout.split('\n').slice(-80).join('\n')}\nNO  ${run.status === 1 ? "gut's own tests are red on the MacBook" : 'the MacBook gave no whole answer'}`
+    print(`${n + lot.length} of ${tests.length} test files are green on the MacBook`)
+  }
+  return tests.length === 0 ? 'NO  there are no tests' : null
+}
+function redHere(trial, tests) {
+  symlinkSync(join(top, 'node_modules'), join(trial, 'node_modules'), 'junction')
+  const run = spawnSync(process.execPath, ['--test', '--test-concurrency=3', ...tests], { cwd: trial, encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024 })
+  return run.status === 0 ? null : `${run.stdout.split('\n').slice(-80).join('\n')}\nNO  gut's own tests are red`
 }
 const git = (words, more = {}) => {
   const run = spawnSync('git', ['-C', top, ...words], { windowsHide: true, maxBuffer: 256 * 1024 * 1024, ...more })
@@ -66,21 +84,23 @@ if (read('now') === version) {
   print(`everybody runs ${version} already`)
   process.exit(0)
 }
+const first = read('now')
 let red = null
 const trial = mkdtempSync(join(tmpdir(), 'gut-give-'))
 try {
-  unpack(version, trial, ['bin', 'lib', 'test', 'briefs', 'package.json'])
-  symlinkSync(join(top, 'node_modules'), join(trial, 'node_modules'), 'junction')
-  const tests = readdirSync(join(trial, 'test')).filter((name) => name.endsWith('.test.mjs')).map((name) => join('test', name))
-  const run = spawnSync(process.execPath, ['--test', '--test-concurrency=3', ...tests], { cwd: trial, encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024 })
-  if (run.status !== 0) red = `${run.stdout.split('\n').slice(-80).join('\n')}\nNO  gut's own tests are red at ${version}: nothing was given out`
+  // A clone, as air.mjs sends what git knows of. It shares what git holds, and every byte is as it was committed.
+  git(['clone', '-q', '--shared', '--no-checkout', '-c', 'core.autocrlf=false', top, trial])
+  git(['-C', trial, 'checkout', '-q', '--detach', version])
+  const tests = readdirSync(join(trial, 'test')).filter((name) => name.endsWith('.test.mjs')).sort().map((name) => `test/${name}`)
+  red = (isAway ? redAway : redHere)(trial, tests)
 } finally {
   clearUp(() => {
     unlinkModules(trial)
     rmSync(trial, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
 }
-if (red) end(red)
+if (red) end(`${red} at ${version}: nothing was given out`)
+if (read('now') !== first) end(`NO  ${read('now')} was given out while ${version} was asked: nothing was given out. Look which is the newer, then give that`)
 mkdirSync(home, { recursive: true })
 writeFileSync(join(home, '.gitignore'), '*\n')
 if (!isWhole(version)) {
@@ -99,4 +119,4 @@ if (was) touch(was)
 for (const entry of readdirSync(home, { withFileTypes: true }))
   if (entry.isDirectory() && ![version, was].includes(entry.name) && Date.now() - statSync(join(home, entry.name)).mtimeMs > KEPT)
     clearUp(() => rmSync(join(home, entry.name), { recursive: true, force: true }))
-print(`everybody runs ${version} now${was ? `, before it was ${was}` : ''}`)
+print(`everybody runs ${version} now${was ? `, before it was ${was}` : ''}${isAway ? '. Its tests were asked on the MacBook alone: Windows was not asked' : ''}`)

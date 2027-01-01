@@ -7,6 +7,6 @@
   "packageManager": "pnpm@10.34.9",
   "bin": { "gut": "bin/gut.mjs" },
   "engines": { "node": ">=22" },
-  "scripts": { "test": "node --test --test-concurrency=3 test/*.test.mjs", "give": "node bin/give.mjs" },
+  "scripts": { "test": "node --test --test-concurrency=3 test/*.test.mjs", "give": "node bin/give.mjs --away" },
   "devDependencies": { "typescript": "^5.9.0", "vitest": "5.0.5" }
 }

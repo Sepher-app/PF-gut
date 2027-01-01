@@ -1,9 +1,9 @@
 /* global process, console */
-// One lock for this PC and the MacBook, for whoever starts a Check or measures something:
+// One lock for this PC, for whoever starts a Check or measures something:
 //   hold.mjs                       who holds it now
 //   hold.mjs check <commit>        holds it until the Check of that commit has ended; 0 green, 1 not green
-//   hold.mjs run "<why>" -- <command> [words]   holds it while the command runs, and ends as it ends
-// Every run of gut and of air.mjs waits meanwhile. A test started by hand with vitest does not ask: start it through gut.
+//   hold.mjs run "<why>" [--mac] -- <command> [words]   holds it while the command runs, and ends as it ends; --mac: the MacBook too
+// Every run of gut waits meanwhile, and with --mac every run of air.mjs. A test started by hand with vitest does not ask: start it through gut.
 import { spawn, spawnSync } from 'node:child_process'
 import { heldBy, heldWords, hold } from '../../lib/hold.mjs'
 import { checkOf } from './checks.mjs'
@@ -32,8 +32,8 @@ async function check(name) {
   }
 }
 
-async function run(why, words) {
-  const { token, free } = await hold(why, { say })
+async function run(why, mac, words) {
+  const { token, free } = await hold(why, { say, mac })
   try {
     return await new Promise((done) => {
       const child = spawn(words[0], words.slice(1), { stdio: 'inherit', env: { ...process.env, GUT_HELD: token } })
@@ -47,10 +47,15 @@ async function run(why, words) {
 
 if (command === undefined) {
   const held = heldBy()
-  say(held ? heldWords(held) : 'nobody holds this PC and the MacBook')
+  say(held ? heldWords(held) : 'nobody holds this PC')
 } else if (command === 'check' && rest.length === 1) process.exitCode = await check(rest[0])
-else if (command === 'run' && rest[1] === '--' && rest.length > 2) process.exitCode = await run(rest[0], rest.slice(2))
 else {
-  say('say nothing, check <commit>, or run "<why>" -- <command>')
-  process.exitCode = 2
+  const [why, ...words] = rest
+  const mac = words[0] === '--mac'
+  if (mac) words.shift()
+  if (command === 'run' && words[0] === '--' && words.length > 1) process.exitCode = await run(why, mac, words.slice(1))
+  else {
+    say('say nothing, check <commit>, or run "<why>" [--mac] -- <command>')
+    process.exitCode = 2
+  }
 }

@@ -1,3 +1,3 @@
 # Briefs
 
-The pages for each role are not here yet.
+This page is not written for readers outside yet.

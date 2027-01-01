@@ -3,13 +3,13 @@
 //   node sepher-tools/ci-runner/air.mjs packages/engine/test/scrub.test.ts [more files]
 //   node sepher-tools/ci-runner/air.mjs --part memory
 //   node sepher-tools/ci-runner/air.mjs --free
-// While the computer is held (lib/hold.mjs) or a whole Check runs it waits by itself; --no-wait in front ends 75 instead.
+// While the MacBook is held too (lib/hold.mjs, --mac) or a whole Check runs it waits by itself; --no-wait in front ends 75 instead.
 // One of gut's places (a folder with .gut/git) counts as a clone too.
 // From a clone of gut itself it runs gut's own tests: air.mjs test/slots.test.mjs, or --all for every one in test/.
 // It sends the clone as it is now, uncommitted and new files too, without what git ignores.
 // While ~/.sepher-air-lent stands the MacBook is lent to other work and is not called: 75.
-// AIR_EACH=1, for gut night: it also says one line of JSON for each test file (air-each.mjs), and when its input ends it
-// gives the MacBook back and ends 75.
+// AIR_EACH=1, for gut: it also says one line of JSON for each test file (air-each.mjs), and when its input ends it
+// gives the MacBook back and ends 75. Such a call counts as the night's, which goes after all others, unless AIR_NIGHT=0.
 // Nothing in the clone changes. Ends 0 green, 1 red, 64 refused, 75 no answer: use the PC then.
 // The limits are in air-serve.sh, on the MacBook. One whole part may run there; all parts
 // together, planted faults and Check never do.
@@ -59,11 +59,12 @@ if (!process.env.AIR_SSH && !existsSync(key))
 
 const PATIENCE = Number(process.env.AIR_PATIENCE ?? 3 * 3600_000)
 const LOOK = Number(process.env.AIR_LOOK ?? 60_000)
-/** A Check sends the MacBook a share of its files, and a rehearsal wants the computer quiet: nobody else begins. */
+/** A Check sends the MacBook a share of its files, and some measurements want it quiet: nobody else begins. */
 async function untilFree() {
   const began = Date.now()
   for (let told = null; ; ) {
-    const held = heldByOther()
+    const other = heldByOther()
+    const held = other?.here ? null : other
     // Whoever holds the computer for its own Check is let through by its token, and asks GitHub nothing.
     const check = held || process.env.GUT_HELD ? null : runningCheck()
     const why = held ? heldWords(held) : check && `a whole Check of ${check} is running, and the MacBook takes a share of it`
@@ -98,10 +99,31 @@ if (process.env.AIR_EACH) {
   process.stdin.once('end', calledBack).once('error', calledBack).resume()
 }
 
+/** What ssh says when it gets no answer, and what that means. */
+const REASONS = [
+  [/connect to host .*(?:timed out|No route to host|Host is down|unreachable)/, 'the MacBook is off or asleep'],
+  [/connect to host .*refused/, 'the MacBook is on and takes no ssh, as in macOS'],
+  [/Host key verification failed/, 'another system answers there, as its key is not the one of the MacBook\'s Ubuntu'],
+  [/Permission denied/, "the MacBook does not know this PC's key"],
+]
+/** In one line, which a landing takes into its words on GitHub: with ssh's own last words, and never with an address. */
+function whyNoSsh(text) {
+  const [, words] = REASONS.find(([sign]) => sign.test(text)) ?? [null, 'the line to the MacBook broke']
+  const own = text.split('\n').map((line) => /(?:Connection|Host key|Permission|Timeout).*/.exec(line)?.[0]).findLast(Boolean)
+  if (!own) return words
+  const bare = (address ? own.replaceAll(address, 'it') : own).replace(/\d+(?:\.\d+){3}|(?:[\da-f]*:){2,}[\w%]*/gi, 'it')
+  return `${words} (${bare.trim()})`
+}
+
 let said = ''
+let complaint = ''
 const far = (words, stdin) => {
-  const run = spawn(program, [...first, words], { stdio: [stdin, 'pipe', 'inherit'], windowsHide: true })
+  const run = spawn(program, [...first, words], { stdio: [stdin, 'pipe', 'pipe'], windowsHide: true })
   started.push(run)
+  run.stderr.on('data', (piece) => {
+    process.stderr.write(piece)
+    complaint = (complaint + piece).slice(-2000)
+  })
   run.stdout.on('data', (piece) => {
     pass(piece)
     said = (said + piece).slice(-2000)
@@ -109,8 +131,8 @@ const far = (words, stdin) => {
   return run
 }
 const finish = (code) => {
-  // ssh itself ends 255: the MacBook is off, in macOS, or the line broke.
-  if (code === 255 || code === null) end(NO_ANSWER, 'air: the MacBook does not answer (off, or in macOS); use the PC')
+  // 255 is ssh's own end.
+  if (code === 255 || code === null) end(NO_ANSWER, `air: ${whyNoSsh(complaint)}; use the PC`)
   // A red says so in words; a 1 without them is a crash, never a red.
   if (code === 1 && !said.includes('MacBook: RED'))
     end(NO_ANSWER, 'air: the run broke off before the tests, so it says nothing; use the PC')
@@ -126,7 +148,8 @@ if (asked[0] === '--free') far('free', 'ignore').on('close', finish)
 else {
   let at = process.cwd()
   while (!existsSync(join(at, '.git')) && !existsSync(join(at, '.gut', 'git')) && dirname(at) !== at) at = dirname(at)
-  if (!process.env.GIT_DIR && !existsSync(join(at, '.git')) && existsSync(join(at, '.gut', 'git')))
+  // The .git of a helper's folder only says that git is not for them.
+  if (!process.env.GIT_DIR && existsSync(join(at, '.gut', 'git')))
     Object.assign(process.env, { GIT_DIR: join(at, '.gut', 'git'), GIT_WORK_TREE: at })
   const root = git(['rev-parse', '--show-toplevel'])
   const about = join(root, 'package.json')
@@ -151,7 +174,7 @@ else {
   mkdirSync(slotsFolder(), { recursive: true })
   const mark = join(slotsFolder(), `away-${process.pid}`)
   // A call of the night says so: another project's night goes on beside it.
-  writeFileSync(mark, `${process.pid}\n${process.env.AIR_EACH ? 'night\n' : ''}`)
+  writeFileSync(mark, `${process.pid}\n${process.env.AIR_EACH && process.env.AIR_NIGHT !== '0' ? 'night\n' : ''}`)
   process.on('exit', () => rmSync(mark, { force: true }))
   // A second index and a second store of objects, so the clone's own stay as they are.
   const temp = mkdtempSync(join(tmpdir(), 'sepher-air-'))

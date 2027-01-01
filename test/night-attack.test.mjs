@@ -38,7 +38,7 @@ const nights = () => readdirSync(tmpdir()).filter((name) => name.startsWith('gut
 
 /**
  * A project due for its night at ONE, whose other system is `moon`: the body of a program that has files, say, note, rest,
- * at and isCall (the how manieth call it is, from 1). A landing that asks it gets no answer. In what comes back:
+ * at and isCall (the how manieth call it is, from 1). In what comes back:
  * run(args, now, env, root): a gut command, the lead's where nothing else is said. whole(now): one that waits for its night.
  */
 function toy(t, moon, settings = {}, far = {}) {
@@ -408,9 +408,12 @@ test('what gut night said by hand is not told again by the next command', async 
   assert.equal(await told(ONE + MINUTE), '')
 })
 
+// Changed on the lead's word, 1 January 2027: a landing sets AIR_EACH=1 too now (BUILD-375), so the Moon is off while these two land.
 test('a file that is red on the other system stays owed to it, and one that is green there does not', async (t) => {
-  const { lead, run, whole } = toy(t, `for (const file of files) say(file, existsSync(at('red')) && file === '${PRICE}' ? [{ name: 'a price', error: 'no' }] : [])
+  const { lead, run, whole } = toy(t, `if (existsSync(at('off'))) process.exit(75)
+for (const file of files) say(file, existsSync(at('red')) && file === '${PRICE}' ? [{ name: 'a price', error: 'no' }] : [])
 process.exitCode = existsSync(at('red')) && files.includes('${PRICE}') ? 1 : 0`, {}, { parts: ['price', 'tax'] })
+  writeFileSync(lead.base + '/off', '')
   for (const [part, from, to] of [['price', 'return sum\n', 'return 0 + sum\n'], ['tax', '/ 100', '/ (10 * 10)']]) {
     const place = lead.place(part, 'builder', part)
     place.change(`src/${part}.ts`, from, to)
@@ -418,6 +421,7 @@ process.exitCode = existsSync(at('red')) && files.includes('${PRICE}') ? 1 : 0`,
   }
   const owed = async (now) => Number(/(\d+) promise files were never asked on Moon/.exec((await run(['status'], now)).out)?.[1] ?? 0)
   assert.equal(await owed(ONE - 1), 2)
+  rmSync(lead.base + '/off')
   writeFileSync(lead.base + '/red', '')
   await whole()
   assert.equal(await owed(ONE + MINUTE), 1)

@@ -280,7 +280,9 @@ nodeTest('a temporary folder that cannot be taken stays for the next sweep, and 
   if (process.platform === 'win32') {
     const child = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'], { cwd: inner, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
     await new Promise((done) => child.stdout.once('data', done))
-    free = () => new Promise((done) => (child.once('exit', done), child.kill()))
+    // Asked for twice: a program ends only once, so that is listened for from the start.
+    const ended = new Promise((done) => child.once('exit', done))
+    free = () => (child.kill(), ended)
   } else {
     chmodSync(inner, 0o555)
     free = async () => existsSync(inner) && chmodSync(inner, 0o755)
