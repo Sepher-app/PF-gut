@@ -37,5 +37,5 @@ jobs:
           files=$( (cat .github/only 2>/dev/null || ls test/*.test.mjs) | awk -v p="$PART" 'NR % 10 == p')
           echo "$files"
           [ -n "$files" ] || exit 0
-          # Two of them are about a tool that is not in this repository.
-          node --test --test-concurrency=2 --test-skip-pattern='/^(before|after) a whole Check one line/' $files
+          # Three of them are about tools and settings that are not in this repository.
+          node --test --test-concurrency=2 --test-skip-pattern='/^(before|after) a whole Check one line|^a new prompt file of the engine/' $files
