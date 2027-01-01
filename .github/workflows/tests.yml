@@ -1,0 +1,39 @@
+name: Tests
+# GitHub's machines only, each with a few of the files, so that all of them together take minutes.
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: ${{ matrix.system }} ${{ matrix.part }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-latest, windows-latest]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep line ends as they are
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npx --yes pnpm@10.34.9 install --frozen-lockfile
+      - name: Tests
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          git config --global user.name test && git config --global user.email test@example.invalid
+          files=$(ls test/*.test.mjs | awk -v p="$PART" 'NR % 10 == p')
+          echo "$files"
+          node --test --test-concurrency=2 $files

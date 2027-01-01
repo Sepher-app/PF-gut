@@ -1,0 +1,12 @@
+{
+  "name": "gut",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Checks a change against locked promises in seconds, then lands it on the day branch.",
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "bin": { "gut": "bin/gut.mjs" },
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test --test-concurrency=3 test/*.test.mjs", "give": "node bin/give.mjs" },
+  "devDependencies": { "typescript": "^5.9.0", "vitest": "5.0.5" }
+}
