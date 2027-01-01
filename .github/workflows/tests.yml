@@ -38,4 +38,10 @@ jobs:
           echo "$files"
           [ -n "$files" ] || exit 0
           # Three of them are about tools and settings that are not in this repository.
+          # A few named files are told line by line, each ten minutes at most: so one that hangs shows where.
+          if [ -f .github/only ]; then
+            red=0
+            for file in $files; do timeout -k 10 600 node "$file" || { echo "✖ $file ended $?"; red=1; }; done
+            exit $red
+          fi
           node --test --test-concurrency=2 --test-skip-pattern='(before|after) a whole Check one line|a new prompt file of the engine' $files
