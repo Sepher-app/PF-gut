@@ -34,7 +34,8 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           git config --global user.name test && git config --global user.email test@example.invalid
-          files=$(ls test/*.test.mjs | awk -v p="$PART" 'NR % 10 == p')
+          files=$( (cat .github/only 2>/dev/null || ls test/*.test.mjs) | awk -v p="$PART" 'NR % 10 == p')
           echo "$files"
+          [ -n "$files" ] || exit 0
           # Two of them are about a tool that is not in this repository.
           node --test --test-concurrency=2 --test-skip-pattern='/^(before|after) a whole Check one line/' $files

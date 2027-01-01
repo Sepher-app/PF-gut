@@ -9,6 +9,8 @@
 
 **Early and unfinished.** We use it every day on our own code; nothing here is settled, and words and settings change without notice.
 
+**No licence yet.** You may read this code here; there is no permission to use, copy, change or distribute it ([LICENSE](LICENSE)).
+
 ## Trying it
 
 Node 22 or later, no packages at run time. The tests need two:
