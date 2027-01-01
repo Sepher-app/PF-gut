@@ -44,4 +44,4 @@ jobs:
             for file in $files; do timeout -k 10 600 node "$file" || { echo "✖ $file ended $?"; red=1; }; done
             exit $red
           fi
-          node --test --test-concurrency=2 --test-skip-pattern='(before|after) a whole Check one line|a new prompt file of the engine' $files
+          node --test --test-timeout=900000 --test-concurrency=2 --test-skip-pattern='(before|after) a whole Check one line|a new prompt file of the engine' $files
